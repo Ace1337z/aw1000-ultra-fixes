@@ -56,3 +56,18 @@ sh /tmp/fix-no-signal-modem.sh --poweroff
 
 No internet? Copy the script to the router by USB or paste it into the router
 shell and run `sh fix-no-signal-modem.sh`.
+
+## `aw-bands-tui.sh`
+
+Terminal version of the updated LuCI Bands page, for units whose web UI is not
+updated. Same three lock modes (LTE only / 5G SA only / LTE + 5G NSA), shared
+5G NR list, individual band toggles, and the same backend call
+(`ubus call luci.mipc-modem bands_set`). Shows current modem mode/bands and
+target lock, serving cell/CA, Apply and Undo.
+
+Run on the router as root:
+
+```sh
+sh aw-bands-tui.sh           # interactive
+sh aw-bands-tui.sh --show    # print current state
+```
