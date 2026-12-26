@@ -4,8 +4,8 @@
 # md_boot_stats 0x5443000C / 0x53320000 -> no ccmni interface).
 #
 # In-place recovery attempted:
-#   1. re-bind the MT6330 PMIC LP driver (m2-mt6330-lp) to re-apply stock
-#      RF/modem power-control registers;
+#   1. check the MT6330 PMIC LP driver (applied at boot only; no sysfs rebind)
+#      (cold power cycle is required if PMIC LP init was not applied);
 #   2. cleanly restart the telstra modem stack and wait for modem state 4;
 #   3. bring the WAN interface back up and check for a default route;
 #   4. if still failing, tells you to do a FULL COLD POWER CYCLE
@@ -65,16 +65,10 @@ fi
 # --- 1. MT6330 PMIC LP driver ---
 echo "-- MT6330 PMIC LP driver"
 if [ -d "$DRV" ]; then
-	if [ "$CHECK" = 0 ]; then
-		[ -e "$DRV/$DEV" ] && echo "$DEV" > "$DRV/unbind" 2>/dev/null || true
-		sleep 1
-		echo "$DEV" > "$DRV/bind" 2>/dev/null || echo "WARN: could not bind $DEV to m2-mt6330-lp"
-		sleep 1
-		echo "bound: $([ -e "$DRV/$DEV" ] && echo yes || echo no)"
-	else
-		echo "bound: $([ -e "$DRV/$DEV" ] && echo yes || echo no) (check only)"
-	fi
-	# New probe lines appear in dmesg even if the ring buffer wrapped.
+	echo "bound: $([ -e "$DRV/$DEV" ] && echo yes || echo no)"
+	echo "note: this kernel has no sysfs bind/unbind for the spmi driver; the"
+	echo "      PMIC LP settings are applied only at boot, so a cold power cycle"
+	echo "      is required if they were not applied."
 	dmesg 2>/dev/null | grep -iE 'm2-mt6330|RF/modem power-control' | tail -5
 else
 	echo "WARN: $DRV missing (unexpected kernel?)"
