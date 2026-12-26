@@ -28,3 +28,31 @@ sh /tmp/fix-wan-flowoffload.sh --check
 After running, the script reloads the firewall and prints the active flow rule
 (it must contain `ccmni*`) and the count of offloaded conntrack entries (should
 be 0 for new connections).
+
+## `fix-no-signal-modem.sh`
+
+For units with **no signal and no internet** on byteultraV2 (6.12.118): the
+modem MD fails its HS1 handshake (`drv_serdes_l1p5.c:469` assert,
+`md_boot_stats0/1 = 0x5443000C / 0x53320000`, no `ccmni*` interface).
+
+It re-binds the MT6330 PMIC LP driver (re-applies stock RF/modem power control),
+restarts the telstra modem stack, reloads WAN, and checks for a default route.
+If the modem still does not come up it reports the MD errors and tells you to do
+a full cold power cycle (unplug power 30 s); `--poweroff` runs `sync; poweroff`
+for you. `--check` only reports (no changes).
+
+Run on the router as root:
+
+```sh
+wget -qO /tmp/fix-no-signal-modem.sh https://raw.githubusercontent.com/Ace1337z/aw1000-ultra-fixes/main/fix-no-signal-modem.sh && sh /tmp/fix-no-signal-modem.sh
+```
+
+Report-only / poweroff variants:
+
+```sh
+sh /tmp/fix-no-signal-modem.sh --check
+sh /tmp/fix-no-signal-modem.sh --poweroff
+```
+
+No internet? Copy the script to the router by USB or paste it into the router
+shell and run `sh fix-no-signal-modem.sh`.
