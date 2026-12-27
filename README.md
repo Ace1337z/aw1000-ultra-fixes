@@ -95,3 +95,14 @@ sh /tmp/install-xlite.sh --rollback
 ```
 
 Direct file: [`xlite-aarch64`](xlite-aarch64) (28,311,736 B, sha256 `64f41cdeac40e4a1445becc7cb70bd5852d7370521c536da8a9b854a0e3276f6`), also attached to the [`xlite-core` release](https://github.com/Ace1337z/aw1000-ultra-fixes/releases/tag/xlite-core).
+
+## `sms-check.sh`
+
+SMS verdict check (works without changing anything): prints MODEM / STORAGE /
+SMSC / REG / SIGNAL status and `RESULT: SMS WORKING` or `RESULT: SMS NOT WORKING -<reasons>`
+(reasons: `modem=<state>`, `no-modem-reply`, `storage-full`, `no-smsc`, `no-reg`,
+`no-signal`). Also shows stored SMS count vs LuCI backend read count.
+
+```sh
+wget -qO /tmp/sms-check.sh https://raw.githubusercontent.com/Ace1337z/aw1000-ultra-fixes/main/sms-check.sh && sh /tmp/sms-check.sh
+```
