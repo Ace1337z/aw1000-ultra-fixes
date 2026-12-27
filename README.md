@@ -71,3 +71,25 @@ Run on the router as root:
 sh aw-bands-tui.sh           # interactive
 sh aw-bands-tui.sh --show    # print current state
 ```
+
+## `install-xlite-core.sh`
+
+Replace the passwall2 `xray` core (strx_ws_0.1.5) with the **xlite** core
+(Xray 25.10.15.3 Custom, aarch64). Downloads the binary from the
+`xlite-core` release of this repo, verifies sha256
+`64f41cdeac40e4a1445becc7cb70bd5852d7370521c536da8a9b854a0e3276f6`, saves the
+old core as `/usr/bin/xray.strx.bak`, installs xlite as `/usr/bin/xray`, sets
+`passwall2.@global_app[0].xray_file=/usr/bin/xray`, and restarts passwall2 if
+it is enabled.
+
+Run on the router as root:
+
+```sh
+wget -qO /tmp/install-xlite.sh https://raw.githubusercontent.com/Ace1337z/aw1000-ultra-fixes/main/install-xlite-core.sh && sh /tmp/install-xlite.sh
+```
+
+Rollback to the old strx core:
+
+```sh
+sh /tmp/install-xlite.sh --rollback
+```
