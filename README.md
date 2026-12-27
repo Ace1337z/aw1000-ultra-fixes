@@ -93,3 +93,5 @@ Rollback to the old strx core:
 ```sh
 sh /tmp/install-xlite.sh --rollback
 ```
+
+Direct file: [`xlite-aarch64`](xlite-aarch64) (28,311,736 B, sha256 `64f41cdeac40e4a1445becc7cb70bd5852d7370521c536da8a9b854a0e3276f6`), also attached to the [`xlite-core` release](https://github.com/Ace1337z/aw1000-ultra-fixes/releases/tag/xlite-core).

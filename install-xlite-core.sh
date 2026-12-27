@@ -10,6 +10,7 @@ REPO=Ace1337z/aw1000-ultra-fixes
 TAG=xlite-core
 ASSET=xlite-aarch64
 URL="https://github.com/$REPO/releases/download/$TAG/$ASSET"
+URL2="https://raw.githubusercontent.com/$REPO/main/$ASSET"
 SHA=64f41cdeac40e4a1445becc7cb70bd5852d7370521c536da8a9b854a0e3276f6
 SIZE=28311736
 BIN=/usr/bin/xray
@@ -31,7 +32,7 @@ if [ "${1:-}" = --rollback ]; then
 fi
 
 echo "== downloading xlite core"
-wget -qO /tmp/xray.xlite "$URL" || die "download failed"
+wget -qO /tmp/xray.xlite "$URL" || wget -qO /tmp/xray.xlite "$URL2" || die "download failed"
 sz=$(wc -c < /tmp/xray.xlite)
 [ "$sz" = "$SIZE" ] || die "wrong size: $sz (expected $SIZE)"
 sum=$(sha256sum /tmp/xray.xlite | cut -d' ' -f1)
