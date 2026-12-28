@@ -115,3 +115,17 @@ do not deliver SMS over SA; switch Bands to LTE + 5G NSA.
 ```sh
 wget -qO /tmp/sms-check.sh https://raw.githubusercontent.com/Ace1337z/aw1000-ultra-fixes/main/sms-check.sh && sh /tmp/sms-check.sh
 ```
+
+## `sms-fix.sh`
+
+Auto-diagnose and fix SMS blockers in place: restarts modem if down, frees full
+SIM SMS storage (deletes oldest messages), sets SMSC if missing, enables
+`AT+CNMI=2,1,0,0,0`, switches 5G-SA-only band lock to LTE + 5G NSA (all bands),
+restarts rpcd if LuCI read lags, re-checks and prints `RESULT: SMS FIXED/READY`
+or `RESULT: SMS NOT WORKING -<reasons>`.
+
+```sh
+wget -qO /tmp/sms-fix.sh https://raw.githubusercontent.com/Ace1337z/aw1000-ultra-fixes/main/sms-fix.sh && sh /tmp/sms-fix.sh
+# real delivery test (waits 120 s for a test SMS):
+wget -qO /tmp/sms-fix.sh https://raw.githubusercontent.com/Ace1337z/aw1000-ultra-fixes/main/sms-fix.sh && sh /tmp/sms-fix.sh --wait
+```

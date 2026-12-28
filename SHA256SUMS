@@ -4,3 +4,4 @@
 d4cd89c91136783f9704ecb5af6819f7ace4f74b0b4e5d685e2c8320c09c665c  install-xlite-core.sh
 64f41cdeac40e4a1445becc7cb70bd5852d7370521c536da8a9b854a0e3276f6  xlite-aarch64
 d03513b534172c655c27763252fd03ab41bbabf963da476454f3944ebe6b4b32  sms-check.sh
+8cfdbbe225a9fba847bed1b4bfaaba2784fa4d1cf59b4b9beaa271efebd095a6  sms-fix.sh
