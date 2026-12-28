@@ -1,7 +1,7 @@
 #!/bin/sh
-# AW1000 Ultra SMS auto-fix: finds the common SMS blockers and fixes them in
-# place, then re-checks.
-#   - modem not up          -> clean restart of telstra-modem (wait state 4)
+# AW1000 Ultra SMS auto-fix: finds SMS blockers, fixes them in place, re-checks.
+#   - AT/MIPC channel dead / modem crashed -> restart telstra-modem, verify AT;
+#     if MD exception (HS1/serdes) or still dead -> cold power cycle required
 #   - SMS storage full      -> delete oldest stored SMS until a slot is free
 #   - SMSC missing          -> set Telstra/Yes MY SMSC (+60183005208,145)
 #   - CNMI not enabled      -> AT+CNMI=2,1,0,0,0 (new-SMS indication)
@@ -17,35 +17,58 @@ if [ "${1:-}" = "--wait" ]; then
 	[ -n "${2:-}" ] && SECS=$2
 fi
 
-S() { LD_LIBRARY_PATH=/opt/telstra/lib flock /tmp/telstra/cli.lock /usr/bin/mipc-at "$1" 2>&1 | tr -d '\000\r'; }
+if [ -x /usr/bin/mipc-at ]; then MIPCAT=/usr/bin/mipc-at
+elif [ -x /opt/telstra/bin/mipc-at ]; then MIPCAT=/opt/telstra/bin/mipc-at
+elif [ -x /usr/bin/telstra-at ]; then MIPCAT=/usr/bin/telstra-at
+else MIPCAT=$(command -v mipc-at 2>/dev/null || true)
+fi
+[ -n "$MIPCAT" ] || { echo "STOP: mipc-at not found (old/incomplete firmware?)"; exit 1; }
+mkdir -p /tmp/telstra
+LOCK=/tmp/telstra/cli.lock
+
+S() { LD_LIBRARY_PATH=/opt/telstra/lib flock "$LOCK" "$MIPCAT" "$1" 2>&1 | tr -d '\000\r'; }
+at_ok() { S 'AT' | grep -q 'OK'; }
 used_tot() { S 'AT+CPMS?' | awk -F'[ ,]+' '/\+CPMS/{print $3" "$4;exit}'; }
 count_sms() { S 'AT+CMGL="ALL"' | grep -c '^+CMGL:'; }
 rat_mode() { ubus call luci.mipc-modem bands_get 2>/dev/null | jsonfilter -e '@.mode' 2>/dev/null; }
 
 echo "== AW1000 SMS AUTO-FIX =="
+echo "AT tool: $MIPCAT"
 fix=""
 
-# 1. modem up?
-st=$(telstra-state 2>/dev/null || echo 0)
-if [ "$st" != 4 ]; then
-	echo "FIX: modem not up (state $st) -> restarting telstra-modem"
-	killall telstra-cli mipc-at 2>/dev/null
+# 0. Is the modem AT/MIPC channel actually alive?
+if ! at_ok; then
+	echo "CHECK: AT/MIPC channel is NOT ANSWERING (modem/MIPC not responding)."
+	exc=$((dmesg 2>/dev/null | grep -c 'MD exception') + 0)
+	if [ "$exc" -gt 0 ]; then
+		echo "CHECK: modem MD exception detected in dmesg (HS1/serdes crash)."
+		echo "       A cold power cycle is required (unplug power 30 s)."
+	fi
+	if ! ubus list luci.mipc-modem >/dev/null 2>&1; then
+		echo "CHECK: ubus luci.mipc-modem missing (firmware UI/backend too old - reflash latest byteultraV2)."
+	fi
+	echo "FIX: restarting telstra-modem and waiting for AT channel..."
+	killall telstra-cli mipc-at mipc_cli 2>/dev/null
 	/etc/init.d/telstra-modem stop >/dev/null 2>&1
 	sleep 2
 	/etc/init.d/telstra-modem start >/dev/null 2>&1
 	i=0
-	while [ "$i" -lt 30 ]; do
-		st=$(telstra-state 2>/dev/null || echo 0)
-		[ "$st" = 4 ] && break
+	while [ "$i" -lt 60 ]; do
+		at_ok && break
 		sleep 2; i=$((i + 1))
 	done
-	if [ "$st" = 4 ]; then
-		fix="$fix modem-restart;"
-		echo "     modem state 4 now"
-	else
-		echo "     modem still state $st (cold power cycle may be needed)"
+	if ! at_ok; then
+		echo "RESULT: SMS NOT WORKING - modem AT/MIPC not responding (state=$(telstra-state 2>/dev/null || echo '?'), MD exceptions=$exc)"
+		echo "        Do a FULL COLD POWER CYCLE: unplug power adapter 30 s, plug in, wait 2-3 min."
+		echo "        If it still fails: run fix-no-signal-modem.sh; if still failing it is a unit modem fault."
+		exit 1
 	fi
+	fix="$fix modem-restart;"
+	echo "     AT channel OK after restart"
 fi
+
+# 1. modem state check (informational; AT works)
+st=$(telstra-state 2>/dev/null || echo 0)
 
 # 2. SMS storage full -> free slots by deleting oldest
 set -- $(used_tot); n=${1:-}; m=${2:-}
@@ -105,19 +128,21 @@ if [ "$mode" = "NR5G" ]; then
 fi
 
 # 6. LuCI backend read mismatch -> restart rpcd
-k=$(count_sms)
-r=$(timeout 10 ubus call luci.mipc-modem sms_read 2>/dev/null | grep -c '"index"')
-if [ "$k" -gt 0 ] && [ "$r" -lt "$k" ]; then
-	echo "FIX: LuCI read ($r) < stored ($k) -> restarting rpcd"
-	/etc/init.d/rpcd restart >/dev/null 2>&1
-	sleep 3
+if ubus list luci.mipc-modem >/dev/null 2>&1; then
+	k=$(count_sms)
 	r=$(timeout 10 ubus call luci.mipc-modem sms_read 2>/dev/null | grep -c '"index"')
-	fix="$fix rpcd-restart;"
+	if [ "$k" -gt 0 ] && [ "$r" -lt "$k" ]; then
+		echo "FIX: LuCI read ($r) < stored ($k) -> restarting rpcd"
+		/etc/init.d/rpcd restart >/dev/null 2>&1
+		sleep 3
+		fix="$fix rpcd-restart;"
+	fi
 fi
 
 # --- final check ---
 echo "-- final status"
 t=$(telstra-state 2>/dev/null || echo 0)
+at_ok || echo "AT channel: STILL DEAD"
 set -- $(used_tot); n=${1:-}; m=${2:-}
 csca=$(S 'AT+CSCA?' | grep -c '^+CSCA:.*"')
 cops=$(S 'AT+COPS?' | sed -n 's/^+COPS: *//p' | head -1)
@@ -125,8 +150,9 @@ q=$(S 'AT+CSQ' | awk -F'[ :,]+' '/\+CSQ/{print $2;exit}')
 cnmi=$(S 'AT+CNMI?' | sed -n 's/^+CNMI: *//p' | head -1)
 mode=$(rat_mode)
 k=$(count_sms)
-r=$(timeout 10 ubus call luci.mipc-modem sms_read 2>/dev/null | grep -c '"index"')
-echo "MODEM: state=$t"
+r=0
+ubus list luci.mipc-modem >/dev/null 2>&1 && r=$(timeout 10 ubus call luci.mipc-modem sms_read 2>/dev/null | grep -c '"index"')
+echo "MODEM: state=$t; AT=$([ "$(S 'AT')" = "OK" ] && echo OK || echo DEAD)"
 echo "STORAGE: ${n:-?}/${m:-?}"
 echo "SMSC: $([ "$csca" = 1 ] && echo OK || echo MISSING)"
 echo "OPERATOR: $cops"
@@ -144,7 +170,8 @@ case "$cops" in *'"'*) ;; *) bad="$bad no-reg;" ;; esac
 [ -n "$q" ] && [ "$q" != 99 ] || bad="$bad no-signal;"
 
 if [ -n "$bad" ]; then
-	echo "RESULT: SMS NOT WORKING -$bad (hardware/modem/carrier issue; cold power cycle if modem state is not 4)"
+	echo "RESULT: SMS NOT WORKING -$bad"
+	echo "If AT=DEAD or modem state is not 4: cold power cycle (unplug power 30 s)."
 	exit 1
 fi
 

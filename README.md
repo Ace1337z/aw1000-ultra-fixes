@@ -118,7 +118,7 @@ wget -qO /tmp/sms-check.sh https://raw.githubusercontent.com/Ace1337z/aw1000-ult
 
 ## `sms-fix.sh`
 
-Auto-diagnose and fix SMS blockers in place: restarts modem if down, frees full
+Auto-diagnose and fix SMS blockers in place: detects dead AT/MIPC channel (modem crash / MIPC down) and restarts the modem stack (reports MD exception/cold-power-cycle if dead), restarts modem if down, frees full
 SIM SMS storage (deletes oldest messages), sets SMSC if missing, enables
 `AT+CNMI=2,1,0,0,0`, switches 5G-SA-only band lock to LTE + 5G NSA (all bands),
 restarts rpcd if LuCI read lags, re-checks and prints `RESULT: SMS FIXED/READY`
