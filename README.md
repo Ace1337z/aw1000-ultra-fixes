@@ -98,10 +98,19 @@ Direct file: [`xlite-aarch64`](xlite-aarch64) (28,311,736 B, sha256 `64f41cdeac4
 
 ## `sms-check.sh`
 
-SMS verdict check (works without changing anything): prints MODEM / STORAGE /
-SMSC / REG / SIGNAL status and `RESULT: SMS WORKING` or `RESULT: SMS NOT WORKING -<reasons>`
-(reasons: `modem=<state>`, `no-modem-reply`, `storage-full`, `no-smsc`, `no-reg`,
-`no-signal`). Also shows stored SMS count vs LuCI backend read count.
+SMS verdict check plus real delivery watch. Prints MODEM / STORAGE / SMSC /
+REGISTRATION (CREG/CEREG/C5GREG) / SIGNAL / CNMI / RAT MODE and stored SMS count
+vs LuCI backend read. Default mode checks config only (`RESULT: SMS CONFIG OK
+(delivery not tested)`). Use `--wait` to really test reception:
+
+```sh
+sh /tmp/sms-check.sh --wait
+```
+
+It waits up to 120 s for the stored SMS count to increase; `RESULT: SMS WORKING
+(delivery confirmed)` when a new SMS arrives, otherwise `NO NEW SMS RECEIVED`.
+Warns when the router is locked to 5G SA only (`RAT MODE: NR5G`) - some carriers
+do not deliver SMS over SA; switch Bands to LTE + 5G NSA.
 
 ```sh
 wget -qO /tmp/sms-check.sh https://raw.githubusercontent.com/Ace1337z/aw1000-ultra-fixes/main/sms-check.sh && sh /tmp/sms-check.sh
