@@ -152,7 +152,8 @@ mode=$(rat_mode)
 k=$(count_sms)
 r=0
 ubus list luci.mipc-modem >/dev/null 2>&1 && r=$(timeout 10 ubus call luci.mipc-modem sms_read 2>/dev/null | grep -c '"index"')
-echo "MODEM: state=$t; AT=$([ "$(S 'AT')" = "OK" ] && echo OK || echo DEAD)"
+ap=$(S 'AT'); ap=$(printf '%s' "$ap" | tr -d '\r\n'); [ "$ap" = "OK" ] || ap=DEAD
+echo "MODEM: state=$t; AT=$ap"
 echo "STORAGE: ${n:-?}/${m:-?}"
 echo "SMSC: $([ "$csca" = 1 ] && echo OK || echo MISSING)"
 echo "OPERATOR: $cops"
