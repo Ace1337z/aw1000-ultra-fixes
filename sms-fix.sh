@@ -39,7 +39,7 @@ fix=""
 # 0. Is the modem AT/MIPC channel actually alive?
 if ! at_ok; then
 	echo "CHECK: AT/MIPC channel is NOT ANSWERING (modem/MIPC not responding)."
-	exc=$((dmesg 2>/dev/null | grep -c 'MD exception') + 0)
+	exc=$(dmesg 2>/dev/null | grep -c 'MD exception')
 	if [ "$exc" -gt 0 ]; then
 		echo "CHECK: modem MD exception detected in dmesg (HS1/serdes crash)."
 		echo "       A cold power cycle is required (unplug power 30 s)."
