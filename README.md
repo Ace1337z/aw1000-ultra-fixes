@@ -4,31 +4,63 @@ Small, standalone patch scripts for Telstra 5G Modem 2 / Arcadyne AW1000 Ultra
 routers running the `byteultraV2` firmware.
 
 ## `fix-2.5g-lan.sh`
-Fixes the 2.5G port (`eth0`, labelled **WAN/LAN**) when a cable plugged into it
-links up but has no internet: on OpenWrt 25.12 / byteultra firmware netifd
-keeps `eth0` as a WAN/backup-WAN interface, so it is not bridged to LAN.
-This script disables the `eth0` WAN interface, removes the `eth0` device from
-`/etc/config/network`, and installs a persistent hotplug hook
-(`/etc/hotplug.d/iface/10-eth0-lan`) that adds `eth0` to `br-lan` at every LAN
-ifup. It keeps a backup at `/root/network.sebelum-baiki` and refuses to run if
-the 2.5G port is currently up as an upstream internet WAN.
-**Do not use this fix if the 2.5G port is your upstream internet cable**
-(for example a fibre modem). After the fix, do not add or edit `eth0` in the
-Network menu; that recreates the WAN interface and breaks the port again.
 
-One-liner for other users (run in the router shell / ttyd as root; reboots
-automatically):
+Fixes the 2.5G port (`eth0`, labelled **WAN/LAN**) so it works as both a LAN
+port and a WAN port automatically. On OpenWrt 25.12 / byteultra firmware
+`eth0` defaults to a backup WAN interface (`wanb`, DHCP), so a cable plugged
+into the 2.5G socket links up but has no LAN/internet path.
+
+The fix installs a small role daemon that probes `eth0` for an upstream DHCP
+server whenever the link comes up:
+
+- DHCP offer found -> 2.5G is **WAN** (`wanb` DHCP client, firewall wan zone).
+- No DHCP offer -> 2.5G is bridged into `br-lan` as a **LAN** port.
+
+The mobile WAN (`wan`) is never changed, so LAN and WAN work together: when
+the 2.5G port is used as LAN the router still uses cellular WAN; when it is
+plugged into an upstream router/modem it becomes the WAN while `lan1`-`lan4`
+and Wi-Fi stay LAN.
+
+One physical socket cannot be LAN and WAN at the same instant on an untagged
+cable; auto mode picks the role from what is connected. Upstream devices using
+static IP / PPPoE cannot be detected by DHCP; pin them with `--wan`.
+
+One-liner for other users (run in the router shell / ttyd as root; installs
+auto LAN/WAN mode and reboots automatically):
+
 ```sh
 wget -qO /tmp/fix-2.5g-lan.sh https://raw.githubusercontent.com/Ace1337z/aw1000-ultra-fixes/main/fix-2.5g-lan.sh && sh /tmp/fix-2.5g-lan.sh --reboot
 ```
-Read-only check:
+
+Pin a fixed role (reboot after, or add `--reboot`):
+
 ```sh
-wget -qO /tmp/fix-2.5g-lan.sh https://raw.githubusercontent.com/Ace1337z/aw1000-ultra-fixes/main/fix-2.5g-lan.sh && sh /tmp/fix-2.5g-lan.sh --check
+sh /tmp/fix-2.5g-lan.sh --lan
+sh /tmp/fix-2.5g-lan.sh --wan
+sh /tmp/fix-2.5g-lan.sh --auto
 ```
-Undo the fix (restores saved network config and removes the hotplug hook):
+
+Read-only check:
+
+```sh
+sh /tmp/fix-2.5g-lan.sh --check
+```
+
+If an upstream DHCP server was not ready when the cable was plugged in, replug
+the cable or run `/usr/sbin/25g-role.sh rescan` to probe again.
+
+Undo the fix (restores saved `/etc/config/network` and removes hooks/daemon):
+
 ```sh
 sh /tmp/fix-2.5g-lan.sh --undo
 ```
+
+The script keeps a backup at `/root/network.sebelum-baiki`, installs
+`/usr/sbin/25g-role.sh`, `/etc/init.d/25g-role`,
+`/etc/hotplug.d/iface/10-25g-role` and `/etc/25g-mode`, and removes the old
+LAN-only hook `/etc/hotplug.d/iface/10-eth0-lan` if upgrading from the earlier
+version.
+
 ## `fix-wan-flowoffload.sh`
 
 Fixes slow web browsing / devices reporting "no internet" while speed tests
