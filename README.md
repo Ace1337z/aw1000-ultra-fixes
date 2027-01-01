@@ -3,6 +3,32 @@
 Small, standalone patch scripts for Telstra 5G Modem 2 / Arcadyne AW1000 Ultra
 routers running the `byteultraV2` firmware.
 
+## `fix-2.5g-lan.sh`
+Fixes the 2.5G port (`eth0`, labelled **WAN/LAN**) when a cable plugged into it
+links up but has no internet: on OpenWrt 25.12 / byteultra firmware netifd
+keeps `eth0` as a WAN/backup-WAN interface, so it is not bridged to LAN.
+This script disables the `eth0` WAN interface, removes the `eth0` device from
+`/etc/config/network`, and installs a persistent hotplug hook
+(`/etc/hotplug.d/iface/10-eth0-lan`) that adds `eth0` to `br-lan` at every LAN
+ifup. It keeps a backup at `/root/network.sebelum-baiki` and refuses to run if
+the 2.5G port is currently up as an upstream internet WAN.
+**Do not use this fix if the 2.5G port is your upstream internet cable**
+(for example a fibre modem). After the fix, do not add or edit `eth0` in the
+Network menu; that recreates the WAN interface and breaks the port again.
+
+One-liner for other users (run in the router shell / ttyd as root; reboots
+automatically):
+```sh
+wget -qO /tmp/fix-2.5g-lan.sh https://raw.githubusercontent.com/Ace1337z/aw1000-ultra-fixes/main/fix-2.5g-lan.sh && sh /tmp/fix-2.5g-lan.sh --reboot
+```
+Read-only check:
+```sh
+wget -qO /tmp/fix-2.5g-lan.sh https://raw.githubusercontent.com/Ace1337z/aw1000-ultra-fixes/main/fix-2.5g-lan.sh && sh /tmp/fix-2.5g-lan.sh --check
+```
+Undo the fix (restores saved network config and removes the hotplug hook):
+```sh
+sh /tmp/fix-2.5g-lan.sh --undo
+```
 ## `fix-wan-flowoffload.sh`
 
 Fixes slow web browsing / devices reporting "no internet" while speed tests
